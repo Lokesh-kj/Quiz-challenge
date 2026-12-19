@@ -2,543 +2,478 @@
 import os
 import io
 import json
-import random
+import sqlite3
+import secrets
 from datetime import datetime
 from functools import wraps
 
 import qrcode
 from flask import (
-    Flask, render_template, request, redirect,
-    url_for, flash, jsonify, send_file, abort
-)
-from flask_sqlalchemy import SQLAlchemy
-from flask_login import (
-    LoginManager, UserMixin, login_user,
-    login_required, logout_user, current_user
+    Flask, render_template, request, jsonify,
+    session, redirect, url_for, send_file, abort
 )
 from werkzeug.security import generate_password_hash, check_password_hash
-from reportlab.pdfgen import canvas
 
 app = Flask(__name__)
+app.secret_key = os.environ.get("SECRET_KEY", "change-this-secret-key-for-production")
+DATABASE = "lns_quiz.db"
 
-app.config["SECRET_KEY"] = os.environ.get(
-    "SECRET_KEY", "change-this-secret-before-deployment"
-)
-app.config["SQLALCHEMY_DATABASE_URI"] = "sqlite:///lns_quiz.db"
-app.config["SQLALCHEMY_TRACK_MODIFICATIONS"] = False
-
-db = SQLAlchemy(app)
-login_manager = LoginManager(app)
-login_manager.login_view = "login"
+ORGANIZER_EMAIL = os.environ.get("ORGANIZER_EMAIL", "organizer@lns.com")
+ORGANIZER_PASSWORD = os.environ.get("ORGANIZER_PASSWORD", "LNSadmin123!")
 
 
-# ---------------- DATABASE MODELS ----------------
-
-class User(UserMixin, db.Model):
-    id = db.Column(db.Integer, primary_key=True)
-    name = db.Column(db.String(100), nullable=False)
-    email = db.Column(db.String(150), unique=True, nullable=False)
-    password = db.Column(db.String(255), nullable=False)
-    role = db.Column(db.String(20), default="student")
+def db():
+    connection = sqlite3.connect(DATABASE)
+    connection.row_factory = sqlite3.Row
+    return connection
 
 
-class Quiz(db.Model):
-    id = db.Column(db.Integer, primary_key=True)
-    title = db.Column(db.String(200), nullable=False)
-    description = db.Column(db.Text)
-    difficulty = db.Column(db.String(30), default="Medium")
-    duration = db.Column(db.Integer, default=10)
-    created_at = db.Column(db.DateTime, default=datetime.utcnow)
-    active = db.Column(db.Boolean, default=True)
+def initialize_database():
+    con = db()
+    con.executescript("""
+        CREATE TABLE IF NOT EXISTS students (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            name TEXT NOT NULL,
+            usn TEXT NOT NULL UNIQUE,
+            password TEXT NOT NULL
+        );
+
+        CREATE TABLE IF NOT EXISTS quizzes (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            title TEXT NOT NULL,
+            description TEXT DEFAULT '',
+            join_code TEXT NOT NULL UNIQUE,
+            created_at TEXT NOT NULL
+        );
+
+        CREATE TABLE IF NOT EXISTS questions (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            quiz_id INTEGER NOT NULL,
+            question TEXT NOT NULL,
+            option_a TEXT NOT NULL,
+            option_b TEXT NOT NULL,
+            option_c TEXT NOT NULL,
+            option_d TEXT NOT NULL,
+            correct TEXT NOT NULL,
+            FOREIGN KEY (quiz_id) REFERENCES quizzes(id)
+        );
+
+        CREATE TABLE IF NOT EXISTS attempts (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            student_id INTEGER NOT NULL,
+            quiz_id INTEGER NOT NULL,
+            score INTEGER DEFAULT 0,
+            correct_count INTEGER DEFAULT 0,
+            wrong_count INTEGER DEFAULT 0,
+            current_index INTEGER DEFAULT 0,
+            started_at REAL,
+            completed INTEGER DEFAULT 0,
+            created_at TEXT NOT NULL,
+            FOREIGN KEY (student_id) REFERENCES students(id),
+            FOREIGN KEY (quiz_id) REFERENCES quizzes(id)
+        );
+
+        CREATE TABLE IF NOT EXISTS answers (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            attempt_id INTEGER NOT NULL,
+            question_id INTEGER NOT NULL,
+            selected TEXT,
+            is_correct INTEGER DEFAULT 0,
+            UNIQUE(attempt_id, question_id),
+            FOREIGN KEY (attempt_id) REFERENCES attempts(id),
+            FOREIGN KEY (question_id) REFERENCES questions(id)
+        );
+    """)
+    con.commit()
+    con.close()
 
 
-class Question(db.Model):
-    id = db.Column(db.Integer, primary_key=True)
-    quiz_id = db.Column(db.Integer, db.ForeignKey("quiz.id"))
-    question = db.Column(db.Text, nullable=False)
-    option_a = db.Column(db.String(300), nullable=False)
-    option_b = db.Column(db.String(300), nullable=False)
-    option_c = db.Column(db.String(300), nullable=False)
-    option_d = db.Column(db.String(300), nullable=False)
-    answer = db.Column(db.String(1), nullable=False)
-    marks = db.Column(db.Integer, default=1)
+initialize_database()
 
 
-class Result(db.Model):
-    id = db.Column(db.Integer, primary_key=True)
-    user_id = db.Column(db.Integer, db.ForeignKey("user.id"))
-    quiz_id = db.Column(db.Integer, db.ForeignKey("quiz.id"))
-    score = db.Column(db.Integer, default=0)
-    correct = db.Column(db.Integer, default=0)
-    incorrect = db.Column(db.Integer, default=0)
-    total = db.Column(db.Integer, default=0)
-    completed_at = db.Column(db.DateTime, default=datetime.utcnow)
-
-
-@login_manager.user_loader
-def load_user(user_id):
-    return db.session.get(User, int(user_id))
-
-
-# ---------------- ACCESS CONTROL ----------------
-
-def admin_required(func):
-    @wraps(func)
-    @login_required
+def student_required(fn):
+    @wraps(fn)
     def wrapper(*args, **kwargs):
-        if current_user.role != "admin":
-            abort(403)
-        return func(*args, **kwargs)
+        if session.get("role") != "student":
+            return jsonify({"error": "Please log in as a student."}), 401
+        return fn(*args, **kwargs)
     return wrapper
 
 
-# ---------------- HOME ----------------
+def organizer_required(fn):
+    @wraps(fn)
+    def wrapper(*args, **kwargs):
+        if session.get("role") != "organizer":
+            return jsonify({"error": "Organizer login required."}), 401
+        return fn(*args, **kwargs)
+    return wrapper
+
 
 @app.route("/")
-def index():
-    quizzes = Quiz.query.filter_by(active=True).order_by(
-        Quiz.created_at.desc()
-    ).all()
-    return render_template("index.html", quizzes=quizzes)
+def home():
+    return render_template("index.html")
 
 
-# ---------------- REGISTER ----------------
-
-@app.route("/register", methods=["GET", "POST"])
-def register():
-    if request.method == "POST":
-        name = request.form.get("name", "").strip()
-        email = request.form.get("email", "").strip().lower()
-        password = request.form.get("password", "")
-
-        if not name or not email or len(password) < 8:
-            flash("Enter all details. Password must have 8 characters.")
-            return redirect(url_for("register"))
-
-        if User.query.filter_by(email=email).first():
-            flash("Email already registered.")
-            return redirect(url_for("register"))
-
-        user = User(
-            name=name,
-            email=email,
-            password=generate_password_hash(password),
-            role="student"
-        )
-        db.session.add(user)
-        db.session.commit()
-
-        login_user(user)
-        return redirect(url_for("student_dashboard"))
-
-    return render_template("auth.html", mode="register")
-
-
-# ---------------- LOGIN ----------------
-
-@app.route("/login", methods=["GET", "POST"])
+@app.route("/api/login", methods=["POST"])
 def login():
-    if request.method == "POST":
-        email = request.form.get("email", "").strip().lower()
-        password = request.form.get("password", "")
+    data = request.get_json(silent=True) or {}
+    role = data.get("role")
 
-        user = User.query.filter_by(email=email).first()
+    if role == "organizer":
+        email = data.get("email", "").strip().lower()
+        password = data.get("password", "")
+        if email == ORGANIZER_EMAIL.lower() and password == ORGANIZER_PASSWORD:
+            session.clear()
+            session["role"] = "organizer"
+            session["organizer_email"] = email
+            return jsonify({"message": "Organizer login successful."})
+        return jsonify({"error": "Incorrect organizer email or password."}), 401
 
-        if user and check_password_hash(user.password, password):
-            login_user(user)
+    if role == "student":
+        usn = data.get("usn", "").strip().upper()
+        password = data.get("password", "")
+        con = db()
+        student = con.execute(
+            "SELECT * FROM students WHERE usn = ?", (usn,)
+        ).fetchone()
+        con.close()
 
-            if user.role == "admin":
-                return redirect(url_for("admin_dashboard"))
+        if student and check_password_hash(student["password"], password):
+            session.clear()
+            session["role"] = "student"
+            session["student_id"] = student["id"]
+            session["student_name"] = student["name"]
+            session["student_usn"] = student["usn"]
+            return jsonify({"message": "Student login successful."})
 
-            return redirect(url_for("student_dashboard"))
+        return jsonify({"error": "Invalid USN or password."}), 401
 
-        flash("Invalid email or password.")
-
-    return render_template("auth.html", mode="login")
-
-
-# ---------------- LOGOUT ----------------
-
-@app.route("/logout")
-@login_required
-def logout():
-    logout_user()
-    return redirect(url_for("index"))
-
-
-# ---------------- STUDENT DASHBOARD ----------------
-
-@app.route("/student")
-@login_required
-def student_dashboard():
-    quizzes = Quiz.query.filter_by(active=True).all()
-    results = Result.query.filter_by(user_id=current_user.id).all()
-
-    return render_template(
-        "student.html",
-        quizzes=quizzes,
-        results=results
-    )
+    return jsonify({"error": "Select a valid portal."}), 400
 
 
-# ---------------- ADMIN DASHBOARD ----------------
+@app.route("/api/register", methods=["POST"])
+def register():
+    data = request.get_json(silent=True) or {}
+    name = data.get("name", "").strip()
+    usn = data.get("usn", "").strip().upper()
+    password = data.get("password", "")
 
-@app.route("/admin")
-@admin_required
-def admin_dashboard():
-    quizzes = Quiz.query.order_by(Quiz.created_at.desc()).all()
-    students = User.query.filter_by(role="student").count()
-    results = Result.query.count()
+    if not name or not usn or len(password) < 6:
+        return jsonify({"error": "Enter name, USN and a password of at least 6 characters."}), 400
 
-    return render_template(
-        "admin.html",
-        quizzes=quizzes,
-        students=students,
-        results=results
-    )
-
-
-# ---------------- CREATE QUIZ ----------------
-
-@app.route("/create-quiz", methods=["GET", "POST"])
-@admin_required
-def create_quiz():
-    if request.method == "POST":
-        title = request.form.get("title", "").strip()
-        description = request.form.get("description", "")
-        difficulty = request.form.get("difficulty", "Medium")
-
-        try:
-            questions = json.loads(request.form.get("questions", "[]"))
-        except json.JSONDecodeError:
-            flash("Questions must be valid JSON.")
-            return redirect(url_for("create_quiz"))
-
-        if not title or not isinstance(questions, list) or not questions:
-            flash("Enter a quiz title and at least one question.")
-            return redirect(url_for("create_quiz"))
-
-        quiz = Quiz(
-            title=title,
-            description=description,
-            difficulty=difficulty
+    con = db()
+    try:
+        con.execute(
+            "INSERT INTO students (name, usn, password) VALUES (?, ?, ?)",
+            (name, usn, generate_password_hash(password))
         )
-        db.session.add(quiz)
-        db.session.flush()
+        con.commit()
+    except sqlite3.IntegrityError:
+        con.close()
+        return jsonify({"error": "This USN is already registered."}), 409
 
-        for item in questions:
-            if not isinstance(item, dict):
-                db.session.rollback()
-                flash("Invalid question format.")
-                return redirect(url_for("create_quiz"))
-
-            required = [
-                "question", "A", "B", "C", "D", "answer"
-            ]
-
-            if any(not str(item.get(k, "")).strip() for k in required):
-                db.session.rollback()
-                flash("Every question needs four options and an answer.")
-                return redirect(url_for("create_quiz"))
-
-            answer = str(item["answer"]).upper()
-
-            if answer not in ["A", "B", "C", "D"]:
-                db.session.rollback()
-                flash("Answer must be A, B, C or D.")
-                return redirect(url_for("create_quiz"))
-
-            db.session.add(Question(
-                quiz_id=quiz.id,
-                question=str(item["question"]),
-                option_a=str(item["A"]),
-                option_b=str(item["B"]),
-                option_c=str(item["C"]),
-                option_d=str(item["D"]),
-                answer=answer,
-                marks=max(1, int(item.get("marks", 1)))
-            ))
-
-        db.session.commit()
-        flash("Quiz successfully created!")
-        return redirect(url_for("admin_dashboard"))
-
-    return render_template("create_quiz.html")
+    con.close()
+    return jsonify({"message": "Registration successful. You can now log in."})
 
 
-# ---------------- QUIZ QR CODE ----------------
-
-@app.route("/qr/<int:quiz_id>")
-def quiz_qr(quiz_id):
-    quiz = db.session.get(Quiz, quiz_id)
-
-    if not quiz or not quiz.active:
-        abort(404)
-
-    quiz_url = url_for("take_quiz", quiz_id=quiz.id, _external=True)
-
-    qr = qrcode.make(quiz_url)
-    image_buffer = io.BytesIO()
-    qr.save(image_buffer, format="PNG")
-    image_buffer.seek(0)
-
-    return send_file(image_buffer, mimetype="image/png")
+@app.route("/api/logout", methods=["POST"])
+def logout():
+    session.clear()
+    return jsonify({"message": "Logged out."})
 
 
-# ---------------- START QUIZ ----------------
-
-@app.route("/quiz/<int:quiz_id>")
-@login_required
-def take_quiz(quiz_id):
-    quiz = db.session.get(Quiz, quiz_id)
-
-    if not quiz or not quiz.active:
-        abort(404)
-
-    questions = Question.query.filter_by(quiz_id=quiz.id).all()
-
-    if not questions:
-        flash("This quiz has no questions.")
-        return redirect(url_for("student_dashboard"))
-
-    # Avoid duplicate attempts in this basic version.
-    existing = Result.query.filter_by(
-        user_id=current_user.id,
-        quiz_id=quiz.id
-    ).first()
-
-    if existing:
-        flash("You have already attempted this quiz.")
-        return redirect(url_for("result", result_id=existing.id))
-
-    return render_template(
-        "take_quiz.html",
-        quiz=quiz,
-        questions=questions
-    )
-
-
-# ---------------- SUBMIT QUIZ ----------------
-
-@app.route("/submit-quiz/<int:quiz_id>", methods=["POST"])
-@login_required
-def submit_quiz(quiz_id):
-    quiz = db.session.get(Quiz, quiz_id)
-
-    if not quiz or not quiz.active:
-        abort(404)
-
-    existing = Result.query.filter_by(
-        user_id=current_user.id,
-        quiz_id=quiz.id
-    ).first()
-
-    if existing:
-        return jsonify({"error": "Quiz already submitted."}), 409
-
-    questions = Question.query.filter_by(quiz_id=quiz.id).all()
-    answers = request.get_json(silent=True) or {}
-
-    score = 0
-    correct = 0
-    incorrect = 0
-    feedback = []
-
-    for question in questions:
-        selected = str(answers.get(str(question.id), "")).upper()
-
-        if selected == question.answer:
-            correct += 1
-            score += question.marks
-            is_correct = True
-        else:
-            incorrect += 1
-            is_correct = False
-
-        feedback.append({
-            "question_id": question.id,
-            "selected": selected,
-            "correct_answer": question.answer,
-            "correct": is_correct
-        })
-
-    result = Result(
-        user_id=current_user.id,
-        quiz_id=quiz.id,
-        score=score,
-        correct=correct,
-        incorrect=incorrect,
-        total=len(questions)
-    )
-
-    db.session.add(result)
-    db.session.commit()
-
+@app.route("/api/me")
+def me():
     return jsonify({
-        "success": True,
-        "result_id": result.id,
-        "score": score,
-        "correct": correct,
-        "incorrect": incorrect,
-        "total": len(questions),
-        "feedback": feedback
+        "role": session.get("role"),
+        "name": session.get("student_name"),
+        "usn": session.get("student_usn")
     })
 
 
-# ---------------- RESULT PAGE ----------------
+@app.route("/api/quizzes")
+def quizzes():
+    con = db()
+    rows = con.execute("""
+        SELECT q.id, q.title, q.description, q.join_code,
+               COUNT(questions.id) AS question_count
+        FROM quizzes q
+        LEFT JOIN questions ON questions.quiz_id = q.id
+        GROUP BY q.id
+        ORDER BY q.id DESC
+    """).fetchall()
+    con.close()
+    return jsonify([dict(row) for row in rows])
 
-@app.route("/result/<int:result_id>")
-@login_required
-def result(result_id):
-    result = db.session.get(Result, result_id)
 
-    if not result:
-        abort(404)
+@app.route("/api/quizzes", methods=["POST"])
+@organizer_required
+def create_quiz():
+    data = request.get_json(silent=True) or {}
+    title = data.get("title", "").strip()
+    description = data.get("description", "").strip()
+    questions_data = data.get("questions", [])
 
-    if result.user_id != current_user.id and current_user.role != "admin":
-        abort(403)
+    if not title or not questions_data:
+        return jsonify({"error": "Enter a quiz title and at least one question."}), 400
 
-    quiz = db.session.get(Quiz, result.quiz_id)
+    for q in questions_data:
+        if not all(str(q.get(k, "")).strip() for k in
+                   ["question", "a", "b", "c", "d", "correct"]):
+            return jsonify({"error": "Complete every question and all four options."}), 400
+        if q["correct"].upper() not in ["A", "B", "C", "D"]:
+            return jsonify({"error": "Correct answer must be A, B, C or D."}), 400
 
-    return render_template(
-        "result.html",
-        result=result,
-        quiz=quiz
+    code = secrets.token_urlsafe(5).replace("-", "").replace("_", "")[:8].upper()
+
+    con = db()
+    cursor = con.execute(
+        "INSERT INTO quizzes (title, description, join_code, created_at) VALUES (?, ?, ?, ?)",
+        (title, description, code, datetime.now().isoformat(timespec="seconds"))
     )
+    quiz_id = cursor.lastrowid
+
+    for q in questions_data:
+        con.execute("""
+            INSERT INTO questions
+            (quiz_id, question, option_a, option_b, option_c, option_d, correct)
+            VALUES (?, ?, ?, ?, ?, ?, ?)
+        """, (
+            quiz_id, q["question"].strip(), q["a"].strip(),
+            q["b"].strip(), q["c"].strip(), q["d"].strip(),
+            q["correct"].upper()
+        ))
+
+    con.commit()
+    con.close()
+    return jsonify({"message": "Quiz created successfully.", "id": quiz_id, "code": code})
 
 
-# ---------------- LEADERBOARD ----------------
+@app.route("/api/join/<int:quiz_id>", methods=["POST"])
+@student_required
+def join_quiz(quiz_id):
+    con = db()
+    quiz = con.execute("SELECT * FROM quizzes WHERE id = ?", (quiz_id,)).fetchone()
+    count = con.execute(
+        "SELECT COUNT(*) AS total FROM questions WHERE quiz_id = ?", (quiz_id,)
+    ).fetchone()["total"]
 
-@app.route("/leaderboard/<int:quiz_id>")
-def leaderboard(quiz_id):
-    quiz = db.session.get(Quiz, quiz_id)
+    if not quiz or count == 0:
+        con.close()
+        return jsonify({"error": "Quiz not found or has no questions."}), 404
 
-    if not quiz:
-        abort(404)
+    cursor = con.execute("""
+        INSERT INTO attempts (student_id, quiz_id, created_at)
+        VALUES (?, ?, ?)
+    """, (
+        session["student_id"], quiz_id,
+        datetime.now().isoformat(timespec="seconds")
+    ))
+    attempt_id = cursor.lastrowid
+    con.commit()
+    con.close()
+    return jsonify({"attempt_id": attempt_id, "title": quiz["title"], "total": count})
 
-    results = Result.query.filter_by(
-        quiz_id=quiz_id
-    ).order_by(
-        Result.score.desc(),
-        Result.completed_at.asc()
-    ).limit(10).all()
 
-    ranking = []
+def get_owned_attempt(con, attempt_id):
+    return con.execute("""
+        SELECT attempts.*, quizzes.title
+        FROM attempts JOIN quizzes ON quizzes.id = attempts.quiz_id
+        WHERE attempts.id = ? AND attempts.student_id = ?
+    """, (attempt_id, session["student_id"])).fetchone()
 
-    for item in results:
-        student = db.session.get(User, item.user_id)
-        ranking.append({
-            "name": student.name if student else "Student",
-            "score": item.score,
-            "correct": item.correct
+
+@app.route("/api/attempt/<int:attempt_id>/question")
+@student_required
+def get_question(attempt_id):
+    con = db()
+    attempt = get_owned_attempt(con, attempt_id)
+
+    if not attempt or attempt["completed"]:
+        con.close()
+        return jsonify({"error": "Attempt not found or already completed."}), 404
+
+    question = con.execute("""
+        SELECT id, question, option_a, option_b, option_c, option_d
+        FROM questions WHERE quiz_id = ?
+        ORDER BY id LIMIT 1 OFFSET ?
+    """, (attempt["quiz_id"], attempt["current_index"])).fetchone()
+
+    if not question:
+        con.close()
+        return jsonify({"error": "No more questions."}), 404
+
+    # Start the 10-second countdown on the server when the question is first loaded.
+    if attempt["started_at"] is None:
+        con.execute(
+            "UPDATE attempts SET started_at = ? WHERE id = ?",
+            (datetime.now().timestamp(), attempt_id)
+        )
+        con.commit()
+
+    total = con.execute(
+        "SELECT COUNT(*) AS n FROM questions WHERE quiz_id = ?",
+        (attempt["quiz_id"],)
+    ).fetchone()["n"]
+
+    result = {
+        "attempt_id": attempt_id,
+        "index": attempt["current_index"],
+        "total": total,
+        "title": attempt["title"],
+        "question_id": question["id"],
+        "question": question["question"],
+        "options": {
+            "A": question["option_a"],
+            "B": question["option_b"],
+            "C": question["option_c"],
+            "D": question["option_d"]
+        }
+    }
+    con.close()
+    return jsonify(result)
+
+
+@app.route("/api/attempt/<int:attempt_id>/answer", methods=["POST"])
+@student_required
+def submit_answer(attempt_id):
+    data = request.get_json(silent=True) or {}
+    selected = str(data.get("answer", "")).upper()
+    if selected not in ["A", "B", "C", "D", "TIMEOUT"]:
+        return jsonify({"error": "Choose an answer."}), 400
+
+    con = db()
+    attempt = get_owned_attempt(con, attempt_id)
+
+    if not attempt or attempt["completed"]:
+        con.close()
+        return jsonify({"error": "Attempt not found or already completed."}), 404
+
+    question = con.execute("""
+        SELECT * FROM questions WHERE quiz_id = ?
+        ORDER BY id LIMIT 1 OFFSET ?
+    """, (attempt["quiz_id"], attempt["current_index"])).fetchone()
+
+    if not question:
+        con.close()
+        return jsonify({"error": "Question not found."}), 404
+
+    now = datetime.now().timestamp()
+    started = attempt["started_at"] or now
+    timed_out = now - started > 10.5
+
+    if timed_out:
+        selected = "TIMEOUT"
+
+    is_correct = int(selected == question["correct"])
+    con.execute("""
+        INSERT OR REPLACE INTO answers
+        (attempt_id, question_id, selected, is_correct)
+        VALUES (?, ?, ?, ?)
+    """, (attempt_id, question["id"], selected, is_correct))
+
+    next_index = attempt["current_index"] + 1
+    total = con.execute(
+        "SELECT COUNT(*) AS n FROM questions WHERE quiz_id = ?",
+        (attempt["quiz_id"],)
+    ).fetchone()["n"]
+
+    if next_index >= total:
+        counts = con.execute("""
+            SELECT
+              SUM(is_correct) AS correct_count,
+              COUNT(*) - SUM(is_correct) AS wrong_count
+            FROM answers WHERE attempt_id = ?
+        """, (attempt_id,)).fetchone()
+
+        correct_count = counts["correct_count"] or 0
+        wrong_count = counts["wrong_count"] or 0
+
+        con.execute("""
+            UPDATE attempts
+            SET current_index = ?, score = ?, correct_count = ?,
+                wrong_count = ?, completed = 1, started_at = NULL
+            WHERE id = ?
+        """, (next_index, correct_count, correct_count, wrong_count, attempt_id))
+        con.commit()
+        con.close()
+        return jsonify({
+            "finished": True,
+            "correct": correct_count,
+            "wrong": wrong_count,
+            "score": correct_count,
+            "total": total,
+            "attempt_id": attempt_id
         })
 
-    return render_template(
-        "leaderboard.html",
-        quiz=quiz,
-        ranking=ranking
-    )
+    con.execute("""
+        UPDATE attempts SET current_index = ?, started_at = NULL
+        WHERE id = ?
+    """, (next_index, attempt_id))
+    con.commit()
+    con.close()
+
+    return jsonify({
+        "finished": False,
+        "correct": bool(is_correct),
+        "timed_out": timed_out,
+        "next_index": next_index
+    })
 
 
-# ---------------- CERTIFICATE PDF ----------------
-
-@app.route("/certificate/<int:result_id>")
-@login_required
-def certificate(result_id):
-    item = db.session.get(Result, result_id)
-
-    if not item:
-        abort(404)
-
-    if item.user_id != current_user.id and current_user.role != "admin":
-        abort(403)
-
-    student = db.session.get(User, item.user_id)
-    quiz = db.session.get(Quiz, item.quiz_id)
-
-    if not student or not quiz:
-        abort(404)
-
-    buffer = io.BytesIO()
-    pdf = canvas.Canvas(buffer, pagesize=(700, 450))
-
-    pdf.setStrokeColorRGB(0.2, 0.3, 0.8)
-    pdf.setLineWidth(5)
-    pdf.rect(20, 20, 660, 410)
-
-    pdf.setFont("Helvetica-Bold", 30)
-    pdf.drawCentredString(350, 365, "LNS CAMPUS QUIZ CHALLENGE")
-
-    pdf.setFont("Helvetica-Bold", 25)
-    pdf.drawCentredString(350, 300, "CERTIFICATE OF ACHIEVEMENT")
-
-    pdf.setFont("Helvetica", 17)
-    pdf.drawCentredString(350, 245, "This certificate is awarded to")
-
-    pdf.setFont("Helvetica-Bold", 27)
-    pdf.drawCentredString(350, 205, student.name)
-
-    pdf.setFont("Helvetica", 15)
-    pdf.drawCentredString(
-        350, 160, "For participating in " + quiz.title
-    )
-
-    pdf.drawCentredString(
-        350, 125,
-        f"Score: {item.score} | Correct: {item.correct}"
-    )
-
-    pdf.setFont("Helvetica-Oblique", 12)
-    pdf.drawCentredString(
-        350, 65, "LNS • Learn • Compete • Win"
-    )
-
-    pdf.save()
-    buffer.seek(0)
-
-    return send_file(
-        buffer,
-        mimetype="application/pdf",
-        as_attachment=True,
-        download_name="LNS_Certificate.pdf"
-    )
+@app.route("/api/leaderboard")
+def leaderboard():
+    con = db()
+    rows = con.execute("""
+        SELECT students.name, students.usn, quizzes.title,
+               attempts.score, attempts.correct_count, attempts.wrong_count
+        FROM attempts
+        JOIN students ON students.id = attempts.student_id
+        JOIN quizzes ON quizzes.id = attempts.quiz_id
+        WHERE attempts.completed = 1
+        ORDER BY attempts.score DESC, attempts.created_at ASC
+        LIMIT 10
+    """).fetchall()
+    con.close()
+    return jsonify([dict(row) for row in rows])
 
 
-# ---------------- ADMIN QUIZ CONTROL ----------------
-
-@app.route("/toggle-quiz/<int:quiz_id>", methods=["POST"])
-@admin_required
-def toggle_quiz(quiz_id):
-    quiz = db.session.get(Quiz, quiz_id)
-
+@app.route("/qr/<int:quiz_id>.png")
+@organizer_required
+def quiz_qr(quiz_id):
+    con = db()
+    quiz = con.execute("SELECT id FROM quizzes WHERE id = ?", (quiz_id,)).fetchone()
+    con.close()
     if not quiz:
         abort(404)
 
-    quiz.active = not quiz.active
-    db.session.commit()
+    join_url = request.url_root.rstrip("/") + "/?join=" + str(quiz_id)
+    qr = qrcode.make(join_url)
+    image_bytes = io.BytesIO()
+    qr.save(image_bytes, format="PNG")
+    image_bytes.seek(0)
+    return send_file(image_bytes, mimetype="image/png")
 
-    return redirect(url_for("admin_dashboard"))
 
+@app.route("/certificate/<int:attempt_id>")
+@student_required
+def certificate(attempt_id):
+    con = db()
+    attempt = con.execute("""
+        SELECT attempts.*, students.name, students.usn, quizzes.title
+        FROM attempts
+        JOIN students ON students.id = attempts.student_id
+        JOIN quizzes ON quizzes.id = attempts.quiz_id
+        WHERE attempts.id = ? AND attempts.student_id = ?
+          AND attempts.completed = 1
+    """, (attempt_id, session["student_id"])).fetchone()
+    con.close()
 
-# ---------------- INITIAL SETUP ----------------
+    if not attempt:
+        abort(404)
 
-def initialize_database():
-    db.create_all()
-
-    # Default administrator. Change this password after first login.
-    if not User.query.filter_by(email="admin@lns.com").first():
-        admin = User(
-            name="LNS Organizer",
-            email="admin@lns.com",
-            password=generate_password_hash("LNSadmin123!"),
-            role="admin"
-        )
-        db.session.add(admin)
-        db.session.commit()
+    return render_template("index.html", certificate=dict(attempt))
 
 
 if __name__ == "__main__":
-    with app.app_context():
-        initialize_database()
-
     app.run(debug=True)
