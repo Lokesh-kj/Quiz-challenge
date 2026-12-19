@@ -1,0 +1,911 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LNS Campus Quiz Challenge</title>
+
+<style>
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    font-family: Arial, sans-serif;
+    background: #f3f2ff;
+    color: #20203a;
+}
+
+header {
+    background: #fff;
+    padding: 15px 7%;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    box-shadow: 0 4px 15px #0001;
+}
+
+.logo {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    font-size: 21px;
+    font-weight: bold;
+    color: #6250df;
+}
+
+.logo-icon {
+    background: linear-gradient(135deg,#8d79ff,#5140d5);
+    color: white;
+    padding: 12px;
+    border-radius: 13px;
+    font-weight: bold;
+}
+
+nav {
+    display: flex;
+    gap: 20px;
+}
+
+nav button {
+    background: none;
+    border: none;
+    font-size: 14px;
+    font-weight: bold;
+    cursor: pointer;
+    color: #333;
+}
+
+nav button:hover {
+    color: #6250df;
+}
+
+.container {
+    width: 90%;
+    max-width: 1100px;
+    margin: 35px auto;
+}
+
+.page {
+    display: none;
+}
+
+.page.active {
+    display: block;
+}
+
+.hero {
+    display: grid;
+    grid-template-columns: 1.5fr 1fr;
+    gap: 30px;
+    align-items: center;
+    padding: 45px 0;
+}
+
+.hero h1 {
+    font-size: 43px;
+    line-height: 1.25;
+    margin-bottom: 18px;
+}
+
+.hero h1 span {
+    color: #6250df;
+}
+
+.hero p {
+    color: #777;
+    line-height: 1.7;
+}
+
+.hero-card {
+    background: linear-gradient(135deg,#7161f0,#4431c4);
+    color: white;
+    text-align: center;
+    padding: 45px 20px;
+    border-radius: 25px;
+    box-shadow: 0 20px 35px #5140d555;
+    transform: perspective(800px) rotateY(-5deg);
+}
+
+.hero-card .emoji {
+    font-size: 65px;
+    margin-bottom: 15px;
+}
+
+.hero-card h2 {
+    margin-bottom: 10px;
+}
+
+.features {
+    display: grid;
+    grid-template-columns: repeat(3,1fr);
+    gap: 20px;
+    margin: 30px 0;
+}
+
+.feature {
+    background: white;
+    padding: 25px;
+    border-radius: 18px;
+    box-shadow: 0 8px 25px #0000000b;
+}
+
+.feature span {
+    font-size: 32px;
+}
+
+.feature h3 {
+    margin: 15px 0 8px;
+}
+
+.feature p {
+    color: #777;
+    font-size: 14px;
+    line-height: 1.5;
+}
+
+.btn {
+    background: #6250df;
+    color: white;
+    border: none;
+    padding: 13px 22px;
+    border-radius: 10px;
+    cursor: pointer;
+    font-weight: bold;
+    margin-top: 15px;
+}
+
+.btn:hover {
+    background: #4936c2;
+    transform: translateY(-2px);
+}
+
+.btn-light {
+    background: #eeecff;
+    color: #6250df;
+}
+
+.card {
+    max-width: 600px;
+    margin: 25px auto;
+    background: white;
+    padding: 30px;
+    border-radius: 20px;
+    box-shadow: 0 10px 35px #00000010;
+}
+
+.card h2 {
+    margin-bottom: 20px;
+}
+
+input, textarea, select {
+    width: 100%;
+    padding: 13px;
+    border: 1px solid #ddd;
+    border-radius: 9px;
+    margin: 8px 0 15px;
+    font-size: 14px;
+}
+
+label {
+    font-weight: bold;
+    font-size: 13px;
+}
+
+.question-editor {
+    background: #f8f7ff;
+    padding: 18px;
+    border-radius: 12px;
+    margin: 15px 0;
+}
+
+.question-editor h3 {
+    margin-bottom: 10px;
+}
+
+.quiz-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 15px;
+}
+
+.timer {
+    background: #eeecff;
+    color: #6250df;
+    padding: 15px;
+    border-radius: 15px;
+    text-align: center;
+    min-width: 90px;
+}
+
+.timer strong {
+    display: block;
+    font-size: 30px;
+}
+
+.progress {
+    height: 9px;
+    background: #ddd;
+    border-radius: 10px;
+    margin: 20px 0;
+    overflow: hidden;
+}
+
+.progress-bar {
+    width: 0;
+    height: 100%;
+    background: #6250df;
+}
+
+.option {
+    width: 100%;
+    text-align: left;
+    padding: 16px;
+    border: 1px solid #ddd;
+    background: white;
+    border-radius: 10px;
+    margin: 7px 0;
+    cursor: pointer;
+    font-size: 15px;
+}
+
+.option:hover:not(:disabled) {
+    border-color: #6250df;
+}
+
+.option:disabled {
+    opacity: 1;
+    cursor: default;
+}
+
+.correct {
+    background: #dff8e8;
+    border-color: green;
+}
+
+.wrong {
+    background: #ffe3e3;
+    border-color: red;
+}
+
+.feedback {
+    font-weight: bold;
+    margin: 15px 0;
+}
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 15px;
+}
+
+th,td {
+    padding: 13px;
+    border-bottom: 1px solid #ddd;
+    text-align: left;
+}
+
+th {
+    background: #eeecff;
+}
+
+.hidden {
+    display: none;
+}
+
+.center {
+    text-align: center;
+}
+
+#message {
+    margin: 12px 0;
+    font-weight: bold;
+}
+
+footer {
+    text-align: center;
+    padding: 25px;
+    color: #888;
+}
+
+@media(max-width:700px) {
+    header {
+        flex-direction: column;
+        gap: 15px;
+    }
+
+    nav {
+        flex-wrap: wrap;
+        justify-content: center;
+    }
+
+    .hero {
+        grid-template-columns: 1fr;
+    }
+
+    .hero h1 {
+        font-size: 32px;
+    }
+
+    .features {
+        grid-template-columns: 1fr;
+    }
+
+    .quiz-header {
+        align-items: flex-start;
+    }
+}
+</style>
+</head>
+
+<body>
+
+<header>
+    <div class="logo">
+        <div class="logo-icon">LNS</div>
+        Campus Quiz Challenge
+    </div>
+
+    <nav>
+        <button onclick="showPage('home')">Home</button>
+        <button onclick="showPage('student')">Student</button>
+        <button onclick="showPage('organizer')">Organizer</button>
+        <button onclick="showPage('leaderboard')">Leaderboard</button>
+    </nav>
+</header>
+
+<div class="container">
+
+<!-- HOME PAGE -->
+<section id="home" class="page active">
+    <div class="hero">
+        <div>
+            <h1>Welcome to <span>LNS Campus Quiz Challenge</span></h1>
+            <p>
+                Test your knowledge, compete with friends,
+                answer questions and become a campus champion.
+            </p>
+            <button class="btn" onclick="showPage('student')">
+                Join Quiz
+            </button>
+            <button class="btn btn-light" onclick="showPage('organizer')">
+                Organizer Portal
+            </button>
+        </div>
+
+        <div class="hero-card">
+            <div class="emoji">🧠</div>
+            <h2>Think Fast!</h2>
+            <p style="color:white">10 seconds per question</p>
+            <h1>🏆</h1>
+        </div>
+    </div>
+
+    <div class="features">
+        <div class="feature">
+            <span>⏱️</span>
+            <h3>10 Second Timer</h3>
+            <p>Answer every question before time runs out.</p>
+        </div>
+
+        <div class="feature">
+            <span>📱</span>
+            <h3>Easy Joining</h3>
+            <p>Join using a quiz code or QR code.</p>
+        </div>
+
+        <div class="feature">
+            <span>🏆</span>
+            <h3>Leaderboard</h3>
+            <p>View the top 10 student performers.</p>
+        </div>
+    </div>
+</section>
+
+<!-- ORGANIZER PAGE -->
+<section id="organizer" class="page">
+    <div class="card" id="organizerLogin">
+        <h2>🔐 Organizer Login</h2>
+        <label>Password</label>
+        <input type="password" id="adminPassword"
+               placeholder="Enter organizer password">
+        <button class="btn" onclick="adminLogin()">Login</button>
+        <p style="margin-top:12px;color:#777">
+            Demo password: lns123
+        </p>
+    </div>
+
+    <div id="organizerDashboard" class="hidden">
+        <div class="card">
+            <h2>Organizer Dashboard</h2>
+
+            <label>Quiz Title</label>
+            <input id="quizTitle" placeholder="Enter quiz title">
+
+            <label>Quiz Description</label>
+            <textarea id="quizDescription"
+                      placeholder="Enter description"></textarea>
+
+            <h3>Questions</h3>
+            <div id="questionEditors"></div>
+
+            <button class="btn btn-light" onclick="addQuestion()">
+                + Add Question
+            </button>
+
+            <button class="btn" onclick="createQuiz()">
+                Create Quiz
+            </button>
+
+            <p id="message"></p>
+        </div>
+
+        <div class="card">
+            <h2>Created Quizzes</h2>
+            <div id="createdQuizzes"></div>
+        </div>
+
+        <button class="btn btn-light" onclick="adminLogout()">Logout</button>
+    </div>
+</section>
+
+<!-- STUDENT PAGE -->
+<section id="student" class="page">
+    <div class="card">
+        <h2>🎓 Student Portal</h2>
+
+        <label>Student Name</label>
+        <input id="studentName" placeholder="Enter your name">
+
+        <label>USN</label>
+        <input id="studentUSN" placeholder="Enter your USN">
+
+        <label>Quiz Code</label>
+        <input id="quizCode" placeholder="Enter quiz code">
+
+        <button class="btn" onclick="joinQuiz()">Join Quiz</button>
+        <p id="studentMessage"></p>
+    </div>
+</section>
+
+<!-- QUIZ PAGE -->
+<section id="quiz" class="page">
+    <div class="card">
+        <div class="quiz-header">
+            <div>
+                <h2 id="quizHeading">Quiz</h2>
+                <p id="studentWelcome"></p>
+            </div>
+
+            <div class="timer">
+                <small>TIME LEFT</small>
+                <strong id="timer">10</strong>
+                <small>seconds</small>
+            </div>
+        </div>
+
+        <div class="progress">
+            <div class="progress-bar" id="progressBar"></div>
+        </div>
+
+        <p id="questionCount"></p>
+        <h2 id="questionText"></h2>
+
+        <div id="options"></div>
+
+        <div id="feedback" class="feedback"></div>
+
+        <button class="btn" id="nextButton"
+                onclick="nextQuestion()" disabled>
+            Next Question
+        </button>
+    </div>
+</section>
+
+<!-- RESULT PAGE -->
+<section id="result" class="page">
+    <div class="card center">
+        <h1>🏆 Quiz Completed!</h1>
+        <h2 id="resultName"></h2>
+        <h1 id="finalScore"></h1>
+        <p id="correctCount"></p>
+        <p id="wrongCount"></p>
+        <button class="btn" onclick="showPage('leaderboard')">
+            View Leaderboard
+        </button>
+        <button class="btn btn-light" onclick="showPage('home')">
+            Home
+        </button>
+    </div>
+</section>
+
+<!-- LEADERBOARD PAGE -->
+<section id="leaderboard" class="page">
+    <div class="card">
+        <h2>🏆 Top 10 Leaderboard</h2>
+        <div id="leaderboardData"></div>
+        <button class="btn" onclick="loadLeaderboard()">
+            Refresh
+        </button>
+    </div>
+</section>
+
+</div>
+
+<footer>
+    © 2026 LNS Campus Quiz Challenge
+</footer>
+
+<script>
+let quizzes = [];
+let activeQuiz = null;
+let currentQuestion = 0;
+let student = {};
+let score = 0;
+let correct = 0;
+let wrong = 0;
+let timer = null;
+let timeLeft = 10;
+let answered = false;
+let adminLoggedIn = false;
+let questionNumber = 0;
+let leaderboard = [];
+
+// PAGE NAVIGATION
+function showPage(page) {
+    document.querySelectorAll(".page").forEach(p => {
+        p.classList.remove("active");
+    });
+
+    document.getElementById(page).classList.add("active");
+
+    if (page === "leaderboard") loadLeaderboard();
+}
+
+// ORGANIZER LOGIN
+function adminLogin() {
+    const password = document.getElementById("adminPassword").value;
+
+    if (password === "lns123") {
+        adminLoggedIn = true;
+        document.getElementById("organizerLogin").classList.add("hidden");
+        document.getElementById("organizerDashboard").classList.remove("hidden");
+    } else {
+        alert("Incorrect password");
+    }
+}
+
+function adminLogout() {
+    adminLoggedIn = false;
+    document.getElementById("organizerLogin").classList.remove("hidden");
+    document.getElementById("organizerDashboard").classList.add("hidden");
+}
+
+// QUESTION CREATION
+function addQuestion() {
+    if (!adminLoggedIn) return;
+
+    if (document.querySelectorAll(".question-editor").length >= 500) {
+        alert("Maximum 500 questions allowed");
+        return;
+    }
+
+    questionNumber++;
+
+    const editor = document.createElement("div");
+    editor.className = "question-editor";
+
+    editor.innerHTML = `
+        <h3>Question ${questionNumber}</h3>
+
+        <input class="q-text" placeholder="Enter question">
+
+        <input class="q-a" placeholder="Option A">
+        <input class="q-b" placeholder="Option B">
+        <input class="q-c" placeholder="Option C">
+        <input class="q-d" placeholder="Option D">
+
+        <label>Correct Answer</label>
+        <select class="q-correct">
+            <option value="">Select answer</option>
+            <option value="A">A</option>
+            <option value="B">B</option>
+            <option value="C">C</option>
+            <option value="D">D</option>
+        </select>
+
+        <button class="btn btn-light"
+                type="button"
+                onclick="this.parentElement.remove()">
+            Remove Question
+        </button>
+    `;
+
+    document.getElementById("questionEditors").appendChild(editor);
+}
+
+// CREATE QUIZ
+function createQuiz() {
+    if (!adminLoggedIn) return;
+
+    const title = document.getElementById("quizTitle").value.trim();
+    const description = document.getElementById("quizDescription").value.trim();
+
+    if (!title) {
+        alert("Enter quiz title");
+        return;
+    }
+
+    const editors = document.querySelectorAll(".question-editor");
+
+    if (editors.length === 0) {
+        alert("Add at least one question");
+        return;
+    }
+
+    let questions = [];
+
+    for (const editor of editors) {
+        const question = editor.querySelector(".q-text").value.trim();
+        const a = editor.querySelector(".q-a").value.trim();
+        const b = editor.querySelector(".q-b").value.trim();
+        const c = editor.querySelector(".q-c").value.trim();
+        const d = editor.querySelector(".q-d").value.trim();
+        const answer = editor.querySelector(".q-correct").value;
+
+        if (!question || !a || !b || !c || !d || !answer) {
+            alert("Complete every question and its four options.");
+            return;
+        }
+
+        questions.push({
+            question: question,
+            options: {A:a, B:b, C:c, D:d},
+            answer: answer
+        });
+    }
+
+    const code = Math.random().toString(36).substring(2,8).toUpperCase();
+
+    const quiz = {
+        title,
+        description,
+        code,
+        questions
+    };
+
+    quizzes.push(quiz);
+
+    document.getElementById("message").textContent =
+        "Quiz created! Code: " + code;
+
+    document.getElementById("questionEditors").innerHTML = "";
+    document.getElementById("quizTitle").value = "";
+    document.getElementById("quizDescription").value = "";
+    questionNumber = 0;
+
+    displayQuizzes();
+}
+
+// DISPLAY CREATED QUIZZES
+function displayQuizzes() {
+    const area = document.getElementById("createdQuizzes");
+
+    if (quizzes.length === 0) {
+        area.textContent = "No quizzes created yet.";
+        return;
+    }
+
+    area.innerHTML = "";
+
+    quizzes.forEach(quiz => {
+        const item = document.createElement("div");
+        item.className = "question-editor";
+
+        const title = document.createElement("h3");
+        title.textContent = quiz.title;
+
+        const code = document.createElement("p");
+        code.textContent = "Quiz Code: " + quiz.code;
+
+        const count = document.createElement("p");
+        count.textContent = "Questions: " + quiz.questions.length;
+
+        item.append(title, code, count);
+        area.appendChild(item);
+    });
+}
+
+// STUDENT JOIN
+function joinQuiz() {
+    const name = document.getElementById("studentName").value.trim();
+    const usn = document.getElementById("studentUSN").value.trim();
+    const code = document.getElementById("quizCode").value.trim().toUpperCase();
+
+    if (!name || !code) {
+        alert("Enter your name and quiz code");
+        return;
+    }
+
+    const quiz = quizzes.find(q => q.code === code);
+
+    if (!quiz) {
+        document.getElementById("studentMessage").textContent =
+            "Quiz not found. Check the code.";
+        return;
+    }
+
+    student = {name, usn};
+
+    activeQuiz = quiz;
+    currentQuestion = 0;
+    score = 0;
+    correct = 0;
+    wrong = 0;
+
+    document.getElementById("quizHeading").textContent = quiz.title;
+    document.getElementById("studentWelcome").textContent =
+        "Welcome " + name;
+
+    showPage("quiz");
+    displayQuestion();
+}
+
+// DISPLAY QUESTION
+function displayQuestion() {
+    if (currentQuestion >= activeQuiz.questions.length) {
+        finishQuiz();
+        return;
+    }
+
+    answered = false;
+    timeLeft = 10;
+
+    const question = activeQuiz.questions[currentQuestion];
+
+    document.getElementById("questionText").textContent =
+        question.question;
+
+    document.getElementById("questionCount").textContent =
+        "Question " + (currentQuestion + 1) +
+        " of " + activeQuiz.questions.length;
+
+    document.getElementById("progressBar").style.width =
+        (currentQuestion / activeQuiz.questions.length * 100) + "%";
+
+    document.getElementById("feedback").textContent = "";
+
+    document.getElementById("nextButton").disabled = true;
+
+    const optionsArea = document.getElementById("options");
+    optionsArea.innerHTML = "";
+
+    Object.entries(question.options).forEach(([key,value]) => {
+        const button = document.createElement("button");
+        button.className = "option";
+        button.textContent = key + ". " + value;
+
+        button.onclick = () => checkAnswer(key, button);
+
+        optionsArea.appendChild(button);
+    });
+
+    startTimer();
+}
+
+// TIMER
+function startTimer() {
+    clearInterval(timer);
+
+    document.getElementById("timer").textContent = timeLeft;
+
+    timer = setInterval(() => {
+        timeLeft--;
+
+        document.getElementById("timer").textContent = timeLeft;
+
+        if (timeLeft <= 0) {
+            clearInterval(timer);
+
+            if (!answered) {
+                answered = true;
+                wrong++;
+
+                document.getElementById("feedback").textContent =
+                    "Time is up! Incorrect answer.";
+
+                document.getElementById("feedback").style.color = "red";
+
+                disableOptions();
+
+                document.getElementById("nextButton").disabled = false;
+            }
+        }
+    },1000);
+}
+
+// CHECK ANSWER
+function checkAnswer(selected, button) {
+    if (answered) return;
+
+    answered = true;
+    clearInterval(timer);
+
+    const question = activeQuiz.questions[currentQuestion];
+    const correctAnswer = question.answer;
+
+    disableOptions();
+
+    if (selected === correctAnswer) {
+        correct++;
+        score++;
+
+        button.classList.add("correct");
+
+        document.getElementById("feedback").textContent =
+            "Correct answer! Well done.";
+
+        document.getElementById("feedback").style.color = "green";
+
+    } else {
+        wrong++;
+
+        button.classList.add("wrong");
+
+        document.getElementById("feedback").textContent =
+            "Incorrect! Correct answer is " + correctAnswer;
+
+        document.getElementById("feedback").style.color = "red";
+
+        document.querySelectorAll(".option").forEach(option => {
+            if (option.textContent.startsWith(correctAnswer + ".")) {
+                option.classList.add("correct");
+            }
+        });
+    }
+
+    document.getElementById("nextButton").disabled = false;
+}
+
+// DISABLE OPTIONS
+function disableOptions() {
+    document.querySelectorAll(".option").forEach(button => {
+        button.disabled = true;
+    });
+}
+
+// NEXT QUESTION
+function nextQuestion() {
+    if (!answered) return;
+
+    currentQuestion++;
+    displayQuestion();
+}
+
+// FINISH QUIZ
+function finishQuiz() {
+    clearInterval(timer);
+
+    document.getElementById("resultName").textContent =
+        student.name;
+
+    document.getElementById("finalScore").textContent =
+        score + " / " + activeQuiz.questions.length;
+
+    document.getElementById("correctCount").textContent =
+        "Correct Answers: " + correct;
+
+    document.getElementById("wrongCount").textContent =
+        "Incorrect / Unanswered: " + wrong;
+
+    leaderboard.push({
+        name: student.name,
+        usn: student.usn,
+        score: score,
+        correct: correct,
+        wrong: wrong,
+       
