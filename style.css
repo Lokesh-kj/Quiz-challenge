@@ -1,0 +1,411 @@
+
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    font-family: 'Segoe UI', sans-serif;
+    background: #080d20;
+    color: #fff;
+    min-height: 100vh;
+}
+
+a {
+    text-decoration: none;
+    color: #9d9cff;
+}
+
+.navbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 18px 7%;
+    background: #101832;
+    border-bottom: 1px solid #293457;
+}
+
+.brand {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    color: white;
+    font-weight: bold;
+}
+
+.logo {
+    background: linear-gradient(135deg, #8057ff, #00d4ff);
+    padding: 12px;
+    border-radius: 12px;
+    font-weight: 900;
+    box-shadow: 0 0 25px #7257ff66;
+}
+
+.big-logo {
+    display: inline-block;
+    font-size: 28px;
+    margin-bottom: 20px;
+}
+
+.nav-links {
+    display: flex;
+    gap: 20px;
+    align-items: center;
+}
+
+.container {
+    width: 90%;
+    max-width: 1150px;
+    margin: 45px auto;
+    min-height: 70vh;
+}
+
+.hero {
+    min-height: 350px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 45px;
+    background: linear-gradient(120deg, #171f48, #33256e);
+    border: 1px solid #51469b;
+    border-radius: 25px;
+    margin-bottom: 45px;
+    gap: 25px;
+}
+
+.hero h1 {
+    font-size: clamp(36px, 6vw, 65px);
+    margin: 20px 0;
+}
+
+.hero h1 span {
+    color: #8b80ff;
+}
+
+.hero p, .muted {
+    color: #b6bfd8;
+    line-height: 1.7;
+}
+
+.hero-logo {
+    font-size: 90px;
+    font-weight: 900;
+    color: #9d91ff;
+    text-shadow: 0 0 40px #7257ff;
+}
+
+.eyebrow {
+    color: #56d9ff;
+    font-weight: bold;
+    letter-spacing: 3px;
+    font-size: 12px;
+}
+
+h2 {
+    margin: 25px 0;
+}
+
+.cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    gap: 22px;
+    margin: 25px 0;
+}
+
+.card, .auth-card, .result-card {
+    background: linear-gradient(145deg, #17213d, #10172d);
+    border: 1px solid #303e65;
+    border-radius: 18px;
+    padding: 25px;
+    box-shadow: 0 15px 35px #0004;
+}
+
+.card h3 {
+    margin: 15px 0;
+}
+
+.card p {
+    color: #b5c0d8;
+    margin-bottom: 15px;
+}
+
+.tag {
+    background: #353069;
+    color: #b6aaff;
+    padding: 6px 12px;
+    border-radius: 20px;
+    font-size: 12px;
+}
+
+.btn {
+    border: none;
+    padding: 12px 20px;
+    border-radius: 9px;
+    cursor: pointer;
+    font-weight: bold;
+    display: inline-block;
+    text-align: center;
+    font-size: 14px;
+    margin: 5px 3px;
+}
+
+.primary {
+    background: linear-gradient(90deg, #7654ff, #397cff);
+    color: white;
+}
+
+.secondary {
+    background: #263453;
+    color: white;
+}
+
+.danger {
+    background: #b83254;
+    color: white;
+}
+
+.success {
+    background: #087f64;
+    color: white;
+}
+
+.full {
+    width: 100%;
+}
+
+.actions {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    margin-top: 20px;
+}
+
+.center {
+    justify-content: center;
+}
+
+.auth-card {
+    max-width: 450px;
+    margin: 40px auto;
+    text-align: center;
+}
+
+.auth-card.wide {
+    max-width: 750px;
+}
+
+input, select, textarea {
+    display: block;
+    width: 100%;
+    background: #0b1329;
+    color: white;
+    border: 1px solid #39496e;
+    border-radius: 9px;
+    padding: 14px;
+    margin: 12px 0 20px;
+    font-size: 15px;
+}
+
+label {
+    display: block;
+    text-align: left;
+    color: #b9c9ed;
+}
+
+textarea {
+    resize: vertical;
+}
+
+.page-heading {
+    margin-bottom: 35px;
+}
+
+.page-heading h1 {
+    font-size: 38px;
+    margin: 15px 0;
+}
+
+.stats {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+    gap: 15px;
+    margin: 25px 0;
+}
+
+.stat {
+    background: #202d50;
+    padding: 25px;
+    border-radius: 15px;
+    text-align: center;
+}
+
+.stat h2 {
+    color: #67dfff;
+    font-size: 30px;
+}
+
+.quiz-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 15px;
+    margin: 15px 0;
+    flex-wrap: wrap;
+}
+
+.quiz-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 25px;
+}
+
+.timer {
+    background: #41317b;
+    border-radius: 50%;
+    height: 65px;
+    width: 65px;
+    display: grid;
+    place-items: center;
+    font-size: 25px;
+    font-weight: bold;
+}
+
+.progress-track {
+    height: 9px;
+    background: #25304d;
+    border-radius: 20px;
+    margin-bottom: 25px;
+    overflow: hidden;
+}
+
+#progress {
+    height: 100%;
+    width: 0;
+    background: linear-gradient(90deg, #7654ff, #00d4ff);
+    transition: width .3s;
+}
+
+.question-card {
+    max-width: 800px;
+    margin: auto;
+}
+
+.question-card h2 {
+    margin: 25px 0;
+}
+
+.options {
+    display: grid;
+    grid-template-columns: repeat(2, 1fr);
+    gap: 12px;
+}
+
+.option {
+    background: #263453;
+    color: white;
+    padding: 18px;
+    border: 2px solid transparent;
+    border-radius: 12px;
+    cursor: pointer;
+    text-align: left;
+}
+
+.option:hover {
+    border-color: #8375ff;
+}
+
+.option:disabled {
+    cursor: default;
+    opacity: .9;
+}
+
+.option.correct {
+    background: #086b52;
+    border-color: #21d5a5;
+}
+
+.option.wrong {
+    background: #8c2841;
+    border-color: #ff6481;
+}
+
+#feedback {
+    margin: 20px 0;
+    font-weight: bold;
+}
+
+.score {
+    font-size: 75px;
+    color: #69ddff;
+    font-weight: bold;
+    margin: 20px;
+}
+
+.result-card {
+    max-width: 750px;
+    margin: auto;
+    text-align: center;
+}
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+th, td {
+    padding: 15px;
+    text-align: left;
+    border-bottom: 1px solid #39496e;
+}
+
+th {
+    color: #63d9ff;
+}
+
+.notice {
+    padding: 15px;
+    margin-bottom: 15px;
+    background: #34305d;
+    border-radius: 9px;
+}
+
+footer {
+    text-align: center;
+    padding: 25px;
+    color: #8e9ab6;
+    border-top: 1px solid #293457;
+}
+
+@media(max-width: 650px) {
+    .hero {
+        flex-direction: column;
+        align-items: flex-start;
+        padding: 25px;
+    }
+
+    .hero-logo {
+        font-size: 55px;
+    }
+
+    .options {
+        grid-template-columns: 1fr;
+    }
+
+    .navbar {
+        padding: 15px;
+        flex-wrap: wrap;
+        gap: 15px;
+    }
+
+    .quiz-row {
+        flex-direction: column;
+        align-items: flex-start;
+    }
+
+    .container {
+        width: 94%;
+    }
+}
